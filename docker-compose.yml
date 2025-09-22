@@ -1,27 +1,66 @@
-include:
-    - docker/docker-mysql.yml
+# docker-compose.yml
 
 services:
-    sqlscript:
-        image: jekkos/opensourcepos:sql-master
-        command: /bin/sh -c 'exit 0'
-    ospos:
-        image: jekkos/opensourcepos:master
-        restart: always
-        depends_on:
-            - mysql
-        ports:
-            - "80:80"
-        networks:
-            - app_net
-        volumes:
-            - uploads:/app/public/uploads
-            - logs:/app/writable/logs
-        environment:
-            - CI_ENVIRONMENT=production
-            - FORCE_HTTPS=false
-            - PHP_TIMEZONE=UTC
-            - MYSQL_USERNAME=admin
-            - MYSQL_PASSWORD=pointofsale
-            - MYSQL_DB_NAME=ospos
-            - MYSQL_HOST_NAME=mysql
+  sqlscript:
+    image: jekkos/opensourcepos:sql-master
+    platform: linux/amd64
+    command: /bin/sh -c 'exit 0'
+    networks: [app_net]
+
+  mysql:
+    image: mariadb:10.6
+    platform: linux/amd64
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: password123
+      MYSQL_DATABASE: ospos
+      MYSQL_USER: admin
+      MYSQL_PASSWORD: password123
+    volumes:
+    - db_data:/var/lib/mysql
+    - ./database:/docker-entrypoint-initdb.d:ro
+
+    networks: [app_net]
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin:latest
+    platform: linux/amd64
+    restart: always
+    depends_on: [mysql]
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      PMA_USER: admin
+      PMA_PASSWORD: password123
+    ports:
+      - "8081:80"
+    networks: [app_net]
+
+  ospos:
+    image: jekkos/opensourcepos:master
+    platform: linux/amd64
+    restart: always
+    depends_on: [mysql]
+    ports:
+      - "80:80"
+    environment:
+      CI_ENVIRONMENT: production
+      FORCE_HTTPS: "false"
+      PHP_TIMEZONE: Asia/Kuwait
+      MYSQL_USERNAME: admin
+      MYSQL_PASSWORD: password123
+      MYSQL_DB_NAME: ospos
+      MYSQL_HOST_NAME: mysql
+    volumes:
+    - db_data:/var/lib/mysql
+    - ./app/Database:/docker-entrypoint-initdb.d:ro
+
+    networks: [app_net]
+
+volumes:
+  db_data:
+  uploads:
+  logs:
+
+networks:
+  app_net:
